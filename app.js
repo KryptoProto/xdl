@@ -159,6 +159,7 @@ async function ask(path) {
 }
 function reset() {
   turn++;
+  forget();
   if (transfer) transfer.abort();
   post = null; on = []; files = [];
   drawPost();
@@ -261,6 +262,28 @@ async function save() {
   }
 }
 
+/* Updating reloads the page. The link and the video it found are kept for the reload, so they don't need a second paid lookup. */
+const KEPT = "xdl-kept", KEPT_LASTS = 120000;
+function forget() { try { sessionStorage.removeItem(KEPT); } catch {} }
+window.beforeUpdate = () => {
+  if (url.value.trim()) sessionStorage.setItem(KEPT, JSON.stringify({ at: Date.now(), url: url.value, post, on, quality }));
+};
+function restore() {
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(KEPT)); } catch {}
+  forget();
+  if (!kept || Date.now() - kept.at > KEPT_LASTS) return;
+  url.value = kept.url;
+  step = "typed";
+  if (!kept.post) return;
+  ({ post, on } = kept);
+  drawPost();
+  quality = kept.quality;
+  drawSizes();
+  step = "found";
+  describe();
+}
+
 /* Controls */
 form.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -297,5 +320,6 @@ $("cover").addEventListener("click", () => { cover(false); player.focus(); });
 $("out").addEventListener("click", () => gateSignOut());
 window.addEventListener("beforeunload", (event) => { if (step === "getting") event.preventDefault(); });
 
+restore();
 draw();
 ask("/today").catch(() => {});
