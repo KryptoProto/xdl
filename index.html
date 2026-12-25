@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Yeens X</title>
-<meta name="site-version" content="2026-12-24.1">
+<meta name="site-version" content="2026-12-24.2">
 <script>window.SITE_UPDATE = { files: ["app.js", "style.css"], page: "xdl" };</script>
 <script>if(/(^|; )tabs=./.test(document.cookie)){const s=document.createElement("script");s.src="https://dashboard.alyxyeen.com/tabs.js";document.head.append(s)}</script>
 <meta name="theme-color" content="#141229">
@@ -99,8 +99,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
     if (reply.status === 401) { await Gate.signOut(); signedOut(); ask(""); return; }
     if (!reply.ok) { stuck("The page couldn't load right now. Reload in a minute."); return; }
     clearInterval(timer);
-    /* The page's own sign-out button calls this. */
-    window.gateSignOut = () => location.replace(location.pathname + "?signout");
+    /* The page's own sign-out button calls this. The random value shows the next load that the button was pressed. */
+    window.gateSignOut = async () => {
+      try {
+        const once = crypto.randomUUID();
+        sessionStorage.setItem("signout", once);
+        location.replace(location.pathname + "?signout=" + once);
+      } catch {
+        /* The value couldn't be made or kept, so sign out from here. */
+        await Gate.signOut();
+        location.replace(location.pathname);
+      }
+    };
     /* This page's stamp goes away when the real page is written in, so the update check reads it here. */
     window.SHELL_VERSION = document.querySelector('meta[name="site-version"]').content;
     document.open();
@@ -131,7 +141,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   });
 
   (async () => {
-    if (location.search === "?signout") {
+    /* A link can say ?signout too, so sign out only with the value the button kept. It works once. */
+    let once = null;
+    try { once = sessionStorage.getItem("signout"); sessionStorage.removeItem("signout"); } catch { /* storage is off */ }
+    if (once && location.search === "?signout=" + once) {
       await Gate.signOut();
       /* The tab bar goes away with the sign-in. */
       signedOut();
